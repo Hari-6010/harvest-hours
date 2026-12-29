@@ -586,7 +586,13 @@ async function pushGist(force = false) {
 }
 
 async function pullGist(silent = false) {
-  if (!ghCfg.token || !ghCfg.gistId) return;
+  if (!ghCfg.token || !ghCfg.gistId) {
+    if (!silent && $('ghMsg')) {
+      $('ghMsg').textContent = 'Enter both your GitHub token and Gist ID first.';
+    }
+    return;
+  }
+  if (!silent && $('ghMsg')) $('ghMsg').textContent = 'Pulling from GitHub…';
   try {
     const res = await fetch(`https://api.github.com/gists/${ghCfg.gistId}`, {
       headers: {
@@ -1350,7 +1356,14 @@ $('ghSave').onclick = async () => {
   $('ghMsg').textContent = 'Syncing with GitHub…';
   await pushGist(true);
 };
-$('ghPull').onclick = () => pullGist(false);
+$('ghPull').onclick = () => {
+  ghCfg.token = $('ghToken').value.trim();
+  ghCfg.gistId = $('ghGistId').value.trim();
+  if (ghCfg.token && ghCfg.gistId) {
+    localStorage.setItem(GH_KEY, JSON.stringify(ghCfg));
+  }
+  pullGist(false);
+};
 $('ghClear').onclick = () => {
   ghCfg = { token: '', gistId: '' };
   localStorage.removeItem(GH_KEY);
