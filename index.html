@@ -339,7 +339,10 @@
         <b>📝 Grand Test / Mock Exam</b>
         <div class="muted" id="gtmsg">Complete a full-length mock to trigger a Monsoon Boost (+1,500 🪙, +2 🧪, +60 min crop growth).</div>
       </div>
-      <button class="go" id="addgt">Log Grand Test</button>
+      <div class="row-controls">
+        <button class="go" id="addgt">Log Grand Test</button>
+        <button id="undogt" style="display:none">Undo</button>
+      </div>
     </div>
 
     <div class="bar" style="margin-top:0">
@@ -758,6 +761,7 @@ function draw() {
   const gtDone = G.gtDay === day();
   $('addgt').disabled = gtDone;
   $('addgt').textContent = gtDone ? 'Logged today ✅' : 'Log Grand Test';
+  $('undogt').style.display = gtDone ? 'inline-block' : 'none';
   $('plots').innerHTML = G.plots.map((p, i) => {
     const ha = HA[i], cost = land(i), lock = h < needP(i);
     if (!p.own) {
@@ -1327,12 +1331,20 @@ $('addgt').onclick = () => {
   draw();
 };
 
-$('exp').onclick = () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(G)], { type: 'application/json' }));
-  a.download = `harvest-backup-${day()}.json`;
-  a.click();
-  $('msg').textContent = `Downloaded harvest-backup-${day()}.json`;
+$('undogt').onclick = () => {
+  if (G.gtDay !== day()) return;
+  G.gtDay = '';
+  G.gt = Math.max(0, (G.gt || 0) - 1);
+  G.coins = Math.max(0, G.coins - 1500);
+  G.fp = Math.max(0, G.fp - 2);
+  G.plots.forEach(p => {
+    if (p.own && p.stage === 2 && CR[p.now]) {
+      p.grow = Math.max(0, p.grow - 60);
+    }
+  });
+  $('gtmsg').textContent = 'Grand Test undone (-1,500 🪙, -2 🧪, -60m growth).';
+  save();
+  draw();
 };
 $('imp').onclick = () => $('file').click();
 $('file').onchange = async e => {
