@@ -1,0 +1,1382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Harvest Hours</title>
+<meta name="claude:search" content="An AAA-inspired isometric farming game driven by study focus. Start a focus timer or log study time to grow distinct crops, buy farm machines and land, rent harvesters, and earn fertiliser by solving questions.">
+<style>
+  :root {
+    --glass: rgba(255, 250, 238, 0.78);
+    --glass-strong: rgba(255, 250, 238, 0.92);
+    --glass-border: rgba(185, 133, 74, 0.42);
+    --ink: #2c2012;
+    --ink-soft: #5c4630;
+    --accent: #2f8f4e;
+    --accent-dark: #216b38;
+    --gold: #d99414;
+    --danger: #c0392b;
+    --shadow: 0 10px 28px rgba(32, 22, 8, 0.14);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(180deg, #9ed5ff 0%, #d8f0c8 58%, #b6df9c 100%) fixed;
+    padding-bottom: 88px;
+    transition: background 0.8s ease, color 0.5s ease;
+  }
+  body.sky-morning { background: linear-gradient(180deg, #ffd6b0 0%, #ffe9c7 45%, #cde8b5 100%) fixed; }
+  body.sky-noon    { background: linear-gradient(180deg, #7ec8ff 0%, #cdeeff 48%, #c6e9b0 100%) fixed; }
+  body.sky-sunset  { background: linear-gradient(180deg, #ff8f6b 0%, #ffc288 45%, #c9b57e 100%) fixed; }
+  body.sky-night   { background: linear-gradient(180deg, #10192b 0%, #1d2d4a 52%, #1d322b 100%) fixed; color: #f6efe4; }
+  body.sky-night .card,
+  body.sky-night .bar,
+  body.sky-night .hud-pill {
+    background: rgba(24, 34, 52, 0.78);
+    border-color: rgba(235, 198, 130, 0.28);
+    color: #f6efe4;
+  }
+  body.sky-night .muted { color: #c4b7a3; }
+  body.sky-night button,
+  body.sky-night select,
+  body.sky-night input {
+    background: rgba(15, 22, 36, 0.85);
+    color: #f6efe4;
+    border-color: rgba(235, 198, 130, 0.35);
+  }
+  body.sky-night nav {
+    background: rgba(14, 20, 32, 0.9);
+    border-top-color: rgba(235, 198, 130, 0.22);
+  }
+
+  main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 12px;
+  }
+
+  .stage-wrap {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 2px solid var(--glass-border);
+    box-shadow: 0 18px 44px rgba(24, 18, 8, 0.22);
+    background: #87c95e;
+  }
+  canvas#c {
+    width: 100%;
+    height: auto;
+    display: block;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .stage-hud-top {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    flex-wrap: wrap;
+  }
+  .hud-pill {
+    pointer-events: auto;
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1.5px solid var(--glass-border);
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-weight: 700;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+  }
+  .hud-pill select {
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: 12px;
+    border-width: 1px;
+  }
+
+  .bar, .card {
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1.5px solid var(--glass-border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    box-shadow: var(--shadow);
+  }
+  .bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 12px 0;
+  }
+  .bar b { font-size: 18px; }
+  .muted { color: var(--ink-soft); font-size: 13px; }
+
+  .timer-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    padding: 16px 14px;
+  }
+  .big-time {
+    font-size: clamp(44px, 9vw, 64px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .row-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+  .card {
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px rgba(32, 22, 8, 0.18);
+  }
+
+  button, select, input {
+    font: inherit;
+    padding: 9px 13px;
+    border-radius: 10px;
+    border: 1.5px solid var(--glass-border);
+    background: var(--glass-strong);
+    color: inherit;
+    transition: transform 0.12s ease, background 0.15s ease, opacity 0.15s ease;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button.go, [aria-pressed="true"] {
+    background: linear-gradient(180deg, #39a55b 0%, var(--accent) 100%);
+    color: #fff;
+    border-color: var(--accent-dark);
+    box-shadow: 0 4px 12px rgba(47, 143, 78, 0.32);
+  }
+  button.rent-btn {
+    background: linear-gradient(180deg, #f3b33d 0%, var(--gold) 100%);
+    color: #241806;
+    border-color: #a9720e;
+    width: 100%;
+    margin: 6px 0;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  input[type="number"] { width: 165px; }
+
+  progress {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    overflow: hidden;
+    accent-color: var(--accent);
+    margin: 6px 0;
+  }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(47, 143, 78, 0.15);
+    color: #1e6635;
+    margin-left: 6px;
+  }
+  body.sky-night .badge { background: rgba(74, 222, 128, 0.18); color: #86efac; }
+
+  .days {
+    display: flex;
+    gap: 5px;
+    align-items: flex-end;
+    height: 165px;
+    padding-top: 12px;
+  }
+  .days div {
+    flex: 1;
+    background: linear-gradient(180deg, #4cc371 0%, var(--accent) 100%);
+    border-radius: 6px 6px 2px 2px;
+    min-height: 3px;
+    transition: height 0.3s ease;
+  }
+
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    gap: 8px;
+    background: rgba(68, 44, 22, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid rgba(255, 220, 165, 0.25);
+    z-index: 20;
+  }
+  nav button {
+    flex: 1;
+    background: rgba(255, 248, 230, 0.92);
+    border: none;
+    color: #2f2413;
+    padding: 10px 8px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+  nav button.active-nav {
+    background: linear-gradient(180deg, #44b166 0%, var(--accent) 100%);
+    color: #fff;
+  }
+
+  [data-tab] { display: none; }
+  [data-tab].on { display: block; animation: fadeUp 0.22s ease; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .two-col {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  }
+</style>
+</head>
+<body>
+<main>
+  <!-- FARM TAB -->
+  <section data-tab="farm" class="on">
+    <div class="stage-wrap">
+      <canvas id="c" role="img" aria-label="Interactive isometric farm world"></canvas>
+      <div class="stage-hud-top">
+        <div class="hud-pill">
+          <span id="coins">🪙 500</span>
+          <span class="muted" id="sync">Saved locally</span>
+        </div>
+        <div class="hud-pill">
+          <span id="skyLabel">☀️</span>
+          <select id="skyMode" aria-label="Sky lighting mode">
+            <option value="auto">Auto Sky</option>
+            <option value="morning">Morning</option>
+            <option value="noon">Noon</option>
+            <option value="sunset">Sunset</option>
+            <option value="night">Night</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIMER PANEL -->
+    <div class="bar timer-panel">
+      <div class="big-time" id="big">00:00</div>
+      <div class="row-controls">
+        <select id="len" aria-label="Timer length">
+          <option value="0">Stopwatch</option>
+          <option value="25">25 minutes</option>
+          <option value="50">50 minutes</option>
+          <option value="90">90 minutes</option>
+        </select>
+        <button class="go" id="timer">Start focus session</button>
+      </div>
+      <span class="muted" id="clock">Pick crops, start the timer, then study.</span>
+    </div>
+
+    <!-- MANUAL TIME + QUESTIONS -->
+    <div class="two-col">
+      <div class="bar" style="margin:0 0 12px">
+        <div style="width:100%"><b>⏱ Manual Study Log</b></div>
+        <input id="mm" type="number" min="1" inputmode="numeric" placeholder="Minutes studied" aria-label="Minutes studied">
+        <button id="addm">Add time</button>
+        <span class="muted" id="mmsg" style="width:100%">Manual time pays 3 coins a minute (no daily cap).</span>
+      </div>
+      <div class="bar" style="margin:0 0 12px">
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center">
+          <b id="fp">🧪 0 points</b>
+          <span class="muted" id="goal">🎯 0 / 100 today</span>
+        </div>
+        <progress id="gbar" max="100" value="0"></progress>
+        <input id="qn" type="number" min="1" max="500" inputmode="numeric" placeholder="Questions solved" aria-label="Questions solved">
+        <button class="go" id="addq">Add questions</button>
+        <span class="muted" id="qmsg" style="width:100%">30 questions make 1 fertiliser point.</span>
+      </div>
+    </div>
+
+    <div class="bar" style="margin-top:0;justify-content:space-between">
+      <div>
+        <b>📝 Grand Test / Mock Exam</b>
+        <div class="muted" id="gtmsg">Complete a full-length mock to trigger a Monsoon Boost (+1,500 🪙, +2 🧪, +60 min crop growth).</div>
+      </div>
+      <button class="go" id="addgt">Log Grand Test</button>
+    </div>
+
+    <div class="bar" style="margin-top:0">
+      <b id="next" style="font-size:15px"></b>
+    </div>
+
+    <div class="grid" id="plots"></div>
+  </section>
+
+  <!-- STORE TAB -->
+  <section data-tab="store">
+    <div class="bar" id="cats"></div>
+    <div class="grid" id="shop"></div>
+  </section>
+
+  <!-- RECORDS TAB -->
+  <section data-tab="stats">
+    <div class="card" id="stats"></div>
+  </section>
+
+  <!-- BACKUP TAB -->
+  <section data-tab="backup">
+    <div class="card">
+      <h2 style="margin-top:0">💾 Backup & Restore</h2>
+      <p class="muted">Your farm saves automatically in this browser under <code>harvestHours.v1</code>.</p>
+      <div class="row-controls" style="justify-content:flex-start;margin:12px 0">
+        <button class="go" id="exp">Download backup</button>
+        <button id="imp">Restore backup</button>
+        <input type="file" id="file" accept=".json" hidden>
+      </div>
+      <p id="msg" class="muted">No backup action yet.</p>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h2 style="margin-top:0">🐙 GitHub Gist Cloud Sync</h2>
+      <p class="muted">Sync your farm privately across your laptop, phone, and tablet using a free GitHub Personal Access Token (only needs the <code>gist</code> scope). Stored only in this browser.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">
+        <input id="ghToken" type="password" placeholder="ghp_... (GitHub token with gist scope)" aria-label="GitHub Token">
+        <input id="ghGistId" type="text" placeholder="Gist ID (leave blank to auto-create on first sync)" aria-label="GitHub Gist ID">
+      </div>
+      <div class="row-controls" style="justify-content:flex-start;margin:10px 0">
+        <button class="go" id="ghSave">Connect & Sync Now</button>
+        <button id="ghPull">Pull from GitHub</button>
+        <button id="ghClear">Disconnect</button>
+      </div>
+      <p id="ghMsg" class="muted">Not connected to GitHub yet.</p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-go="farm" class="active-nav">🌾 Farm</button>
+  <button data-go="store">🚜 Store</button>
+  <button data-go="stats">📊 Records</button>
+  <button data-go="backup">💾 Backup</button>
+</nav>
+
+<script>
+const $ = i => document.getElementById(i);
+const KEY = 'harvestHours.v1';
+
+// Core game tables
+const CAT = [
+  ['Tractor', '🚜', 2500, 'T'],
+  ['Cultivator', '⚙️', 1000, 'C', 30],
+  ['Plough', '🔩', 1800, 'P', 45],
+  ['Seeder', '🌱', 1500, 'S', 25],
+  ['Spreader', '💩', 1200, 'F', 10],
+  ['Sprayer', '💦', 1400, 'Y', 10],
+  ['Harvester', '🌾', 2000, 'H', 40],
+  ['Trailer', '🛻', 900, 'R']
+];
+const BR = [
+  ['Marutham', '#2f8f4e'],
+  ['Vayal', '#d63a3a'],
+  ['Ironox', '#3f6fd6'],
+  ['Nordfeld', '#e89b00'],
+  ['Redbuck', '#a83246'],
+  ['Solara', '#f2c230'],
+  ['Titanmark', '#555b66']
+];
+// crop: [growth minutes, seed per ha, sale per ha, ripe color]
+const CR = {
+  Wheat: [240, 200, 1050, '#e8c14a'],
+  Maize: [300, 250, 1400, '#f2a81d'],
+  Rice: [360, 300, 1800, '#d9cf6a'],
+  Cotton: [480, 400, 2700, '#f4f4f4'],
+  Sugarcane: [720, 600, 4300, '#8fbf3f']
+};
+const HA = [1, 1.5, 2, 2, 3, 3, 4, 5, 6, 8, 10, 12];
+const RENT_RATE = 350; // high enough to prevent early soft-lock without replacing ownership
+const GROW = 1.64;
+
+// Tuned for an 11-month marathon (8-10 h/day ≈ 2,640 - 3,300 h)
+const needM = (c, t) => Math.round(3000 * (Math.max(0, t * 8 + c - 7) / 104) ** 1.15);
+const needP = i => i < 2 ? 0 : Math.round(2800 * ((i - 1) / 10) ** 1.2);
+const land = i => Math.round(HA[i] * GROW ** 6 * 3) * 100;
+const hours = () => Object.values(G.log).reduce((a, b) => a + b, 0) / 60;
+const price = (c, t) => Math.round(CAT[c][2] * 1.5 * GROW ** t / 100) * 100;
+const name = (c, t) => `${BR[t % 7][0]} ${CAT[c][3]}${(t + 1) * 25}`;
+const speed = t => 1 + t * 0.45;
+const rentCost = i => Math.round(HA[i] * RENT_RATE);
+const day = (offset = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.toLocaleDateString('en-CA');
+};
+
+function streak() {
+  let s = 0;
+  let off = (G.log[day(0)] || 0) > 0 ? 0 : -1;
+  while ((G.log[day(off)] || 0) > 0) { s++; off--; }
+  return s;
+}
+
+function chime() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const t = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.18, t + i * 0.16);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.16 + 0.48);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(t + i * 0.16);
+      o.stop(t + i * 0.16 + 0.5);
+    });
+  } catch (e) {}
+}
+
+function notifyDone() {
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('Harvest Hours', { body: 'Focus session complete! Your farm crew finished their shift.' });
+    }
+  } catch (e) {}
+}
+
+function fresh() {
+  return {
+    coins: 500,
+    own: CAT.map((_, i) => [0, 1, 3, 4].includes(i) ? [0] : []),
+    plots: HA.map((h, i) => ({ own: !i, stage: 0, work: 0, grow: 0, crop: '', rentH: false })),
+    on: 0, last: 0, used: 0, log: {}, harvests: 0, fp: 0, qr: 0, qlog: {}, mlog: {}, goal: '', len: 0, t: 0,
+    gt: 0, gtDay: ''
+  };
+}
+
+function clean(x) {
+  const n = v => +v || 0;
+  if (!x || !Array.isArray(x.plots) || x.plots.length !== 12 || !Array.isArray(x.own)) throw 0;
+  return {
+    coins: n(x.coins),
+    own: CAT.map((_, i) => (x.own[i] || []).map(n).filter(t => t >= 0 && t < 14)),
+    plots: x.plots.map(p => ({
+      own: !!p.own,
+      stage: n(p.stage),
+      work: n(p.work),
+      grow: n(p.grow),
+      crop: CR[p.crop] ? p.crop : '',
+      now: CR[p.now] ? p.now : '',
+      fert: !!p.fert,
+      spray: !!p.spray,
+      deep: !!p.deep,
+      rentH: !!p.rentH
+    })),
+    on: n(x.on), last: n(x.last), used: n(x.used),
+    log: Object.fromEntries(Object.entries(x.log || {}).map(([k, v]) => [String(k).replace(/[^\d-]/g, ''), n(v)])),
+    harvests: n(x.harvests), fp: n(x.fp), t: n(x.t),
+    len: [25, 50, 90].includes(x.len) ? x.len : 0,
+    goal: String(x.goal || ''),
+    mlog: Object.fromEntries(Object.entries(x.mlog || {}).map(([k, v]) => [String(k).replace(/[^\d-]/g, ''), n(v)])),
+    qr: n(x.qr),
+    qlog: Object.fromEntries(Object.entries(x.qlog || {}).map(([k, v]) => [String(k).replace(/[^\d-]/g, ''), n(v)])),
+    gt: n(x.gt),
+    gtDay: String(x.gtDay || '')
+  };
+}
+
+let G = fresh(), canSave = true, cat = 0, active = {};
+try {
+  const s = localStorage.getItem(KEY);
+  if (s) G = clean(JSON.parse(s));
+  if (!G.own[4].length) G.own[4] = [0];
+} catch (e) { canSave = false; }
+
+const keep = () => {
+  if (canSave) try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {}
+};
+
+// Optional Claude Artifact DB sync (no-op outside Claude)
+let cloud = null, dirty = false, busy = false;
+const GH_KEY = 'harvestHours.gh';
+let ghCfg = { token: '', gistId: '' };
+try {
+  const gs = localStorage.getItem(GH_KEY);
+  if (gs) ghCfg = JSON.parse(gs);
+} catch (e) {}
+
+const save = () => { G.t = Date.now(); keep(); dirty = true; push(); pushGist(); };
+
+async function pushGist(force = false) {
+  if (!ghCfg.token || (!dirty && !force) || busy) return;
+  busy = true;
+  const payload = {
+    description: 'Harvest Hours Save Data (Private)',
+    public: false,
+    files: { 'harvest-hours-save.json': { content: JSON.stringify(G) } }
+  };
+  try {
+    const url = ghCfg.gistId
+      ? `https://api.github.com/gists/${ghCfg.gistId}`
+      : 'https://api.github.com/gists';
+    const res = await fetch(url, {
+      method: ghCfg.gistId ? 'PATCH' : 'POST',
+      headers: {
+        Authorization: `Bearer ${ghCfg.token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!ghCfg.gistId && data.id) {
+      ghCfg.gistId = data.id;
+      localStorage.setItem(GH_KEY, JSON.stringify(ghCfg));
+      if ($('ghGistId')) $('ghGistId').value = ghCfg.gistId;
+    }
+    dirty = false;
+    $('sync').textContent = '🐙 Synced';
+    if ($('ghMsg')) $('ghMsg').textContent = `Synced to private Gist: ${ghCfg.gistId}`;
+  } catch (e) {
+    $('sync').textContent = '⚠️ GH sync failed';
+    if ($('ghMsg')) $('ghMsg').textContent = `Sync failed (${e.message}). Check token/Gist ID.`;
+  }
+  busy = false;
+}
+
+async function pullGist(silent = false) {
+  if (!ghCfg.token || !ghCfg.gistId) return;
+  try {
+    const res = await fetch(`https://api.github.com/gists/${ghCfg.gistId}`, {
+      headers: {
+        Authorization: `Bearer ${ghCfg.token}`,
+        Accept: 'application/vnd.github+json'
+      }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const raw = data.files?.['harvest-hours-save.json']?.content;
+    if (!raw) throw new Error('Save file missing in Gist');
+    const remote = clean(JSON.parse(raw));
+    if (remote.t > G.t || !silent) {
+      G = remote;
+      keep();
+      draw();
+      $('sync').textContent = '🐙 Synced';
+      if ($('ghMsg')) $('ghMsg').textContent = 'Loaded latest farm from GitHub.';
+    }
+  } catch (e) {
+    if (!silent && $('ghMsg')) $('ghMsg').textContent = `Pull failed (${e.message}).`;
+  }
+}
+async function push() {
+  if (!cloud || busy || !dirty) return;
+  busy = true; dirty = false;
+  try {
+    await cloud.set({ t: G.t, json: JSON.stringify(G) });
+    $('sync').textContent = '☁️ Synced';
+  } catch (e) {
+    dirty = true;
+    $('sync').textContent = '⚠️ Not synced yet';
+    setTimeout(push, 15000);
+  }
+  busy = false;
+  if (dirty && $('sync').textContent[0] === '☁') push();
+}
+async function connect() {
+  if (ghCfg.token) {
+    $('ghToken').value = ghCfg.token;
+    $('ghGistId').value = ghCfg.gistId || '';
+    $('ghMsg').textContent = ghCfg.gistId ? `Connected to Gist: ${ghCfg.gistId}` : 'Token saved. Click Sync Now to create Gist.';
+    if (ghCfg.gistId) pullGist(true);
+  }
+  if (!window.claude) {
+    if (!ghCfg.token) $('sync').textContent = 'Saved locally';
+    return;
+  }
+}
+
+function job(p) {
+  if (!p.own) return;
+  if (p.stage === 0) return p.crop ? (G.own[2].length ? 2 : 1) : undefined;
+  if (p.stage === 1) return G.coins >= CR[p.now][1] * p.ha ? 3 : undefined;
+  if (p.stage === 2) {
+    if (!p.fert && G.own[4].length && G.fp >= Math.ceil(p.ha)) return 4;
+    if (!p.spray && G.own[5].length && G.coins >= 80 * p.ha) return 5;
+    return;
+  }
+  return 6;
+}
+
+function minute(rate = 6) {
+  G.coins += rate;
+  G.log[day()] = (G.log[day()] || 0) + 1;
+  active = {};
+  const free = G.own.map(a => [...a].sort((a, b) => b - a));
+  G.plots.forEach((p, i) => {
+    p.ha = HA[i];
+    if (p.stage === 2 && ++p.grow >= CR[p.now][0]) {
+      p.stage = 3;
+      p.work = 0;
+      spawnPopup(i, `${p.now} ripe!`, '#ffe375');
+    }
+    const j = job(p);
+    if (j === undefined) return;
+    const rented = j === 6 && !free[6].length && p.rentH;
+    if ((!rented && !free[j].length) || (j !== 6 && !free[0].length)) return;
+    const t = rented ? 0 : free[j].shift();
+    const boost = j !== 6 ? 1 + free[0].shift() * 0.04 : 1;
+    active[i] = [j, t];
+    p.work += speed(t) * boost;
+    if (p.work < CAT[j][4] * p.ha) return;
+    p.work = 0;
+    if (j === 1 || j === 2) {
+      p.stage = 1; p.deep = j === 2; p.now = p.crop;
+      spawnPopup(i, j === 2 ? 'Deep Ploughed!' : 'Cultivated!', '#e7c9a1');
+    }
+    if (j === 3) {
+      G.coins -= CR[p.now][1] * p.ha;
+      p.stage = 2; p.grow = 0; p.fert = p.spray = p.rentH = false;
+      spawnPopup(i, `Sowed ${p.now}`, '#b7f5a3');
+    }
+    if (j === 4) {
+      G.fp -= Math.ceil(p.ha); p.fert = true;
+      spawnPopup(i, 'Fertilised +50%!', '#a8f08f');
+    }
+    if (j === 5) {
+      G.coins -= 80 * p.ha; p.spray = true;
+      spawnPopup(i, 'Sprayed +20%!', '#9ee6ff');
+    }
+    if (j === 6) {
+      const tr = G.own[7].length ? (Math.max(...G.own[7]) + 1) * 0.02 : 0;
+      const earned = Math.round(p.ha * CR[p.now][2] * (p.fert ? 1.5 : 1) * (p.spray ? 1.2 : 1) * (p.deep ? 1.15 : 1) * (1 + tr));
+      G.coins += earned;
+      G.harvests++;
+      p.stage = 0;
+      p.rentH = false;
+      spawnPopup(i, `+${earned.toLocaleString('en-IN')} 🪙`, '#ffe066');
+    }
+  });
+}
+
+function tick() {
+  if (!G.on) return;
+  const cap = G.len || 240;
+  const m = Math.min(cap - G.used, Math.floor((Date.now() - G.last) / 60000));
+  if (m > 0) {
+    for (let i = 0; i < m; i++) minute();
+    G.used += m;
+    G.last += m * 60000;
+    if (G.used >= cap) {
+      G.on = 0;
+      navigator.vibrate?.(500);
+      chime();
+      notifyDone();
+    }
+    keep();
+    draw();
+  }
+}
+
+function status(p, i) {
+  if (p.stage === 2) {
+    return [`${p.now} growing · ${p.fert ? 'Fertilised (+50%)' : `Needs ${Math.ceil(HA[i])} fertiliser`}`, p.grow / CR[p.now][0]];
+  }
+  const j = job(p);
+  if (p.stage === 0 && !p.crop) return ['Empty · Choose a crop', 0];
+  if (p.stage === 1 && j === undefined) return ['Not enough coins for seed', 0];
+  const label = j === 6 && !G.own[6].length && !p.rentH
+    ? 'Ripe! Buy or rent a harvester'
+    : `${['', 'Cultivating', 'Ploughing', 'Sowing', 'Fertilising', 'Spraying', p.rentH ? 'Harvesting (rented)' : 'Harvesting'][j]} ${p.now || p.crop}`;
+  return [label, p.work / (CAT[j][4] * HA[i])];
+}
+
+function draw() {
+  G.plots.forEach((p, i) => p.ha = HA[i]);
+  const q = G.qlog[day()] || 0;
+  $('goal').textContent = `🎯 ${q} / 100 today${q >= 100 ? ' ✅' : ''}`;
+  $('gbar').value = Math.min(q, 100);
+  $('len').value = G.len;
+  $('len').disabled = !!G.on;
+
+  const h = hours();
+  const next = CAT.flatMap((c, i) => Array.from({ length: 14 }, (_, t) => [needM(i, t), `${name(i, t)} ${c[0]}`]))
+    .concat(HA.map((a, i) => [needP(i), `Plot ${i + 1}`]))
+    .filter(x => x[0] > h)
+    .sort((a, b) => a[0] - b[0])[0];
+  $('next').textContent = `⏱️ ${h.toFixed(1)} h focused · ${next ? `Next unlock: ${next[1]} in ${(next[0] - h).toFixed(1)} h` : 'Everything unlocked!'}`;
+  $('coins').textContent = `🪙 ${Math.floor(G.coins).toLocaleString('en-IN')}`;
+  $('timer').textContent = G.on ? 'Stop session' : 'Start focus session';
+  $('fp').textContent = `🧪 ${G.fp} points`;
+  const gtDone = G.gtDay === day();
+  $('addgt').disabled = gtDone;
+  $('addgt').textContent = gtDone ? 'Logged today ✅' : 'Log Grand Test';
+  $('plots').innerHTML = G.plots.map((p, i) => {
+    const ha = HA[i], cost = land(i), lock = h < needP(i);
+    if (!p.own) {
+      return `<div class="card"><b>Plot ${i + 1} · ${ha} ha</b><p class="muted">Locked farmland</p><button data-land="${i}" ${lock || G.coins < cost ? 'disabled' : ''}>${lock ? `🔒 ${needP(i)} h · ` : 'Buy for '}${cost.toLocaleString('en-IN')}</button></div>`;
+    }
+    const [s, v] = status(p, i);
+    const cKey = p.stage ? p.now : p.crop;
+    const dot = cKey ? `<span class="dot" style="background:${CR[cKey][3]}"></span>` : '';
+    const rc = rentCost(i);
+    const rentBtn = p.stage === 3 && !G.own[6].length && !p.rentH
+      ? `<button class="rent-btn" data-rent="${i}" ${G.coins < rc ? 'disabled' : ''}>🚜 Rent harvester (${rc.toLocaleString('en-IN')})</button>`
+      : '';
+    return `<div class="card" id="p${i}"><b>${dot}Plot ${i + 1} · ${ha} ha</b>${p.fert ? '<span class="badge">+50%</span>' : ''}<div class="muted" style="margin-top:4px">${s}</div><progress value="${v}" max="1"></progress>${rentBtn}<select data-crop="${i}" style="width:100%" aria-label="Crop for plot ${i + 1}"><option value="">Rest the field</option>${Object.entries(CR).map(([n, c]) => `<option value="${n}" ${p.crop === n ? 'selected' : ''}>${n} (seed ${c[1] * ha} → sells ${c[2] * ha})</option>`).join('')}</select></div>`;
+  }).join('');
+
+  $('cats').innerHTML = CAT.map((c, i) => `<button data-cat="${i}" aria-pressed="${i === cat}">${c[1]} ${c[0]}</button>`).join('');
+  $('shop').innerHTML = Array.from({ length: 14 }, (_, t) => {
+    const have = G.own[cat].filter(x => x === t).length;
+    const note = cat === 0 ? `+${t * 4}% work speed` : cat === 7 ? `+${(t + 1) * 2}% sale price` : `${speed(t).toFixed(2)}× speed`;
+    const req = needM(cat, t), cost = price(cat, t);
+    return `<div class="card" style="border-top:6px solid ${BR[t % 7][1]}"><b>${CAT[cat][1]} ${name(cat, t)}</b><div class="muted">${note} · Owned: ${have}</div><button data-buy="${t}" style="margin-top:8px;width:100%" ${h < req || G.coins < cost ? 'disabled' : ''}>${h < req ? `🔒 ${req} h · ` : 'Buy for '}${cost.toLocaleString('en-IN')}</button></div>`;
+  }).join('');
+
+  const days = [...Array(14)].map((_, i) => { const k = day(-13 + i); return [k, G.log[k] || 0]; });
+  const max = Math.max(60, ...days.map(d => d[1]));
+  const st = streak();
+  $('stats').innerHTML = `
+    <h2 style="margin-top:0">Last 14 days <span class="badge">🔥 ${st}-day streak</span></h2>
+    <div class="days">${days.map(([k, v]) => `<div style="height:${v / max * 100}%" title="${k}: ${v} min"></div>`).join('')}</div>
+    <div class="two-col" style="margin-top:14px">
+      <div class="card"><b>Today</b><div class="muted">${G.log[day()] || 0} min focused<br>${G.qlog[day()] || 0} questions solved</div></div>
+      <div class="card"><b>All Time</b><div class="muted">${(Object.values(G.log).reduce((a, b) => a + b, 0) / 60).toFixed(1)} h focused<br>${Object.values(G.qlog).reduce((a, b) => a + b, 0)} questions solved</div></div>
+      <div class="card"><b>Farm Progress</b><div class="muted">${G.harvests} harvests · ${G.gt || 0} Grand Tests<br>${G.own.flat().length} machines owned · ${G.plots.filter(p => p.own).length} / 12 plots</div></div>
+    </div>`;
+}
+
+// ---------- SKY & LIGHTING ----------
+let skyMode = 'auto';
+function getSky() {
+  if (skyMode !== 'auto') return skyMode;
+  const hr = new Date().getHours();
+  if (hr >= 5 && hr < 10) return 'morning';
+  if (hr >= 10 && hr < 16) return 'noon';
+  if (hr >= 16 && hr < 19) return 'sunset';
+  return 'night';
+}
+function applySkyBody() {
+  const s = getSky();
+  document.body.className = `sky-${s}`;
+  $('skyLabel').textContent = { morning: '🌅', noon: '☀️', sunset: '🌇', night: '🌙' }[s];
+}
+
+// ---------- ISOMETRIC CANVAS ENGINE ----------
+const canvas = $('c');
+const cx = canvas.getContext('2d');
+const W = 940, H = 560;
+function resizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// Isometric projection & plot layout helpers
+const P = (x, y, z = 0) => [470 + (x - y) * 39, 90 + (x + y) * 21.5 - z];
+const pos = i => [(i % 4) * 2.4, Math.floor(i / 4) * 2.4];
+
+// Visual effect pools (particles, floating popups, clouds, motes, rain)
+const particles = [];
+const popups = [];
+const clouds = Array.from({ length: 4 }, (_, i) => ({
+  x: i * 280 - 100,
+  y: 70 + (i % 2) * 140,
+  w: 150 + (i % 3) * 45,
+  h: 55 + (i % 2) * 20,
+  s: 0.16 + (i % 3) * 0.05
+}));
+const motes = Array.from({ length: 28 }, () => ({
+  x: Math.random() * W,
+  y: Math.random() * H,
+  vx: 0.12 + Math.random() * 0.2,
+  vy: -0.08 + Math.random() * 0.16,
+  r: 1.5 + Math.random() * 2,
+  p: Math.random() * Math.PI * 2
+}));
+const rainDrops = Array.from({ length: 65 }, () => ({
+  x: Math.random() * W,
+  y: Math.random() * H,
+  l: 10 + Math.random() * 12,
+  s: 7 + Math.random() * 5
+}));
+
+function spawnPopup(i, text, color = '#fff') {
+  const [x, y] = pos(i);
+  const [px, py] = P(x + 1, y + 1, 28);
+  popups.push({ x: px, y: py, vy: 0.65, life: 1, text, color });
+}
+
+function face(c, ...p) {
+  cx.fillStyle = c;
+  cx.beginPath();
+  p.forEach((q, i) => i ? cx.lineTo(...q) : cx.moveTo(...q));
+  cx.closePath();
+  cx.fill();
+}
+
+function box(x, y, w, l, h, top, left, right, z = 0) {
+  face(left, P(x, y + l, z), P(x + w, y + l, z), P(x + w, y + l, z + h), P(x, y + l, z + h));
+  face(right, P(x + w, y, z), P(x + w, y + l, z), P(x + w, y + l, z + h), P(x + w, y, z + h));
+  face(top, P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + l, z + h), P(x, y + l, z + h));
+}
+
+function dropShadow(x, y, w, l, alpha = 0.2) {
+  face(`rgba(18, 28, 12, ${alpha})`, P(x + 0.12, y + 0.16, 0), P(x + w + 0.22, y + 0.16, 0), P(x + w + 0.22, y + l + 0.22, 0), P(x + 0.12, y + l + 0.22, 0));
+}
+
+function drawTree(x, y, s, ms, idx) {
+  const sway = Math.sin(ms / 900 + idx * 1.4) * 0.04;
+  dropShadow(x - 0.18, y - 0.12, 0.55 * s, 0.55 * s, 0.22);
+  box(x, y, 0.16 * s, 0.16 * s, 16 * s, '#6d4726', '#56361c', '#472c16', 0);
+  const [tx, ty] = P(x + 0.08 * s + sway, y + 0.08 * s, 26 * s);
+  cx.fillStyle = idx % 2 ? '#2f7f38' : '#3d9440';
+  cx.beginPath(); cx.arc(tx, ty, 15 * s, 0, Math.PI * 2); cx.fill();
+  cx.fillStyle = idx % 2 ? '#4ca84d' : '#5dbd58';
+  cx.beginPath(); cx.arc(tx - 4 * s, ty - 5 * s, 10 * s, 0, Math.PI * 2); cx.fill();
+}
+
+function drawBarn(isNight) {
+  dropShadow(-2.3, 0.0, 1.75, 1.45, 0.26);
+  // Base walls
+  box(-2.3, 0.0, 1.65, 1.35, 42, '#9e3226', '#cc483a', '#8c2b21', 0);
+  // Pitched roof
+  const r1 = P(-2.38, 0.675, 68), r2 = P(-0.58, 0.675, 68);
+  const e1 = P(-2.38, -0.08, 40), e2 = P(-0.58, -0.08, 40);
+  const e3 = P(-0.58, 1.43, 40), e4 = P(-2.38, 1.43, 40);
+  face('#6b241c', r1, r2, e2, e1);
+  face('#b83e32', r1, r2, e3, e4);
+  // Door
+  face('#5a321a', P(-1.7, 1.36, 0), P(-1.2, 1.36, 0), P(-1.2, 1.36, 24), P(-1.7, 1.36, 24));
+  // Windows (glow at night)
+  const winCol = isNight ? '#ffe388' : '#b7e2f8';
+  if (isNight) {
+    cx.save();
+    cx.shadowColor = '#ffd15c';
+    cx.shadowBlur = 14;
+  }
+  face(winCol, P(-2.05, 1.36, 24), P(-1.82, 1.36, 24), P(-1.82, 1.36, 35), P(-2.05, 1.36, 35));
+  face(winCol, P(-1.08, 1.36, 24), P(-0.85, 1.36, 24), P(-0.85, 1.36, 35), P(-1.08, 1.36, 35));
+  if (isNight) cx.restore();
+}
+
+function drawSilo() {
+  dropShadow(-2.05, 1.9, 0.95, 0.95, 0.24);
+  const [bx, by] = P(-1.6, 2.35, 0);
+  cx.fillStyle = '#c4ceda';
+  cx.fillRect(bx - 16, by - 76, 32, 76);
+  cx.fillStyle = '#9aa8b8';
+  cx.fillRect(bx, by - 76, 16, 76);
+  // Dome cap
+  cx.fillStyle = '#dde5ee';
+  cx.beginPath(); cx.arc(bx, by - 76, 16, Math.PI, 0); cx.fill();
+  // Metallic bands
+  cx.strokeStyle = 'rgba(70,84,102,0.4)';
+  cx.lineWidth = 2;
+  for (let i = 1; i <= 3; i++) {
+    cx.beginPath(); cx.moveTo(bx - 16, by - i * 19); cx.lineTo(bx + 16, by - i * 19); cx.stroke();
+  }
+}
+
+function drawWindmill(ms) {
+  dropShadow(-0.6, -1.65, 0.65, 0.65, 0.22);
+  box(-0.55, -1.6, 0.42, 0.42, 62, '#a67b4f', '#8c633c', '#734f2e', 0);
+  const [hx, hy] = P(-0.34, -1.39, 64);
+  cx.save();
+  cx.translate(hx, hy);
+  cx.rotate(ms / 1100);
+  for (let i = 0; i < 4; i++) {
+    cx.rotate(Math.PI / 2);
+    cx.fillStyle = '#f5ead6';
+    cx.fillRect(-3, 0, 6, 34);
+    cx.strokeStyle = '#734f2e';
+    cx.lineWidth = 1.2;
+    cx.strokeRect(-3, 0, 6, 34);
+  }
+  cx.restore();
+  cx.fillStyle = '#5c3c22';
+  cx.beginPath(); cx.arc(hx, hy, 4.5, 0, Math.PI * 2); cx.fill();
+}
+
+function drawPond(ms, isNight) {
+  const pts = [P(1.4, -2.0, 0), P(3.9, -2.0, 0), P(4.2, -0.7, 0), P(1.6, -0.55, 0)];
+  face(isNight ? '#1f4e70' : '#4fa8d9', ...pts);
+  // Subtle ripples
+  cx.strokeStyle = isNight ? 'rgba(180,225,255,0.22)' : 'rgba(255,255,255,0.45)';
+  cx.lineWidth = 1.5;
+  for (let i = 0; i < 3; i++) {
+    const r = 6 + ((ms / 50 + i * 18) % 28);
+    const [rx, ry] = P(2.2 + i * 0.65, -1.35 + (i % 2) * 0.25, 0);
+    cx.beginPath();
+    cx.ellipse(rx, ry, r, r * 0.42, 0, 0, Math.PI * 2);
+    cx.stroke();
+  }
+}
+
+function drawCropVisual(p, x, y, ms) {
+  if (p.stage === 1) {
+    for (let r = 0; r < 6; r++) {
+      const yy = y + 0.16 + r * 0.32;
+      box(x + 0.1, yy, 1.8, 0.09, 2, '#5a381b', '#5a381b', '#5a381b', 8);
+    }
+    return;
+  }
+  const cropData = CR[p.now];
+  if (p.stage <= 1 || !cropData) return;
+
+  const g = p.stage === 3 ? 1 : p.grow / cropData[0];
+  const ripe = p.stage === 3;
+  const col = cropData[3];
+  for (let r = 0; r < 6; r++) {
+    const yy = y + 0.16 + r * 0.32;
+    for (let k = 0; k < 7; k++) {
+      const sway = Math.sin(ms / 620 + k * 0.9 + r * 0.7) * 0.03 * g;
+      const px = x + 0.14 + k * 0.26 + sway;
+      if (p.now === 'Wheat') {
+        box(px, yy, 0.07, 0.07, 4 + g * 16, ripe ? col : '#79c246', ripe ? '#cfa52d' : '#539c2e', '#3e7821', 8);
+      } else if (p.now === 'Maize') {
+        box(px, yy, 0.09, 0.09, 6 + g * 21, ripe ? col : '#4da63b', '#38852b', '#2b6621', 8);
+      } else if (p.now === 'Rice') {
+        box(px, yy, 0.11, 0.11, 3 + g * 12, ripe ? col : '#68c94e', '#4aa337', '#357827', 8);
+      } else if (p.now === 'Cotton') {
+        box(px, yy, 0.07, 0.07, 4 + g * 12, '#3d8f2f', '#2f7025', '#255a1c', 8);
+        if (ripe || g > 0.75) {
+          const [bx, by] = P(px + 0.03, yy + 0.03, 14 + g * 10);
+          cx.fillStyle = '#fcfcfc';
+          cx.beginPath(); cx.arc(bx, by, 3.6, 0, Math.PI * 2); cx.fill();
+        }
+      } else { // Sugarcane
+        box(px, yy, 0.07, 0.07, 7 + g * 25, ripe ? col : '#5eb544', '#408c2e', '#2e6920', 8);
+      }
+    }
+  }
+}
+
+let lastFrame = performance.now();
+function scene(ms) {
+  requestAnimationFrame(scene);
+  if (!canvas.clientWidth) return;
+  const dt = Math.min((ms - lastFrame) / 16.67, 3);
+  lastFrame = ms;
+
+  const sky = getSky();
+  const isNight = sky === 'night';
+  const isSunset = sky === 'sunset';
+  const isMorning = sky === 'morning';
+
+  // Background terrain gradient
+  const grad = cx.createLinearGradient(0, 0, 0, H);
+  if (isNight) {
+    grad.addColorStop(0, '#1e3529'); grad.addColorStop(1, '#14241e');
+  } else if (isSunset) {
+    grad.addColorStop(0, '#8ba856'); grad.addColorStop(1, '#6f8f44');
+  } else if (isMorning) {
+    grad.addColorStop(0, '#9bd668'); grad.addColorStop(1, '#79b850');
+  } else {
+    grad.addColorStop(0, '#8fd15c'); grad.addColorStop(1, '#72b847');
+  }
+  cx.fillStyle = grad;
+  cx.fillRect(0, 0, W, H);
+
+  // Dirt paths connecting the farm grid
+  face(isNight ? '#4f3f2e' : '#b89468', P(-0.4, -0.35, 0), P(9.75, -0.35, 0), P(9.75, 7.25, 0), P(-0.4, 7.25, 0));
+
+  // Environment structures
+  drawPond(ms, isNight);
+  drawWindmill(ms);
+  drawBarn(isNight);
+  drawSilo();
+
+  // Perimeter swaying trees
+  drawTree(-2.4, -1.6, 1.15, ms, 0);
+  drawTree(-1.3, -2.1, 0.95, ms, 1);
+  drawTree(5.0, -1.8, 1.1, ms, 2);
+  drawTree(6.8, -1.6, 0.95, ms, 3);
+  drawTree(8.5, -1.3, 1.2, ms, 4);
+  drawTree(10.1, 1.2, 1.1, ms, 5);
+  drawTree(10.2, 3.8, 0.95, ms, 6);
+  drawTree(-2.3, 4.1, 1.15, ms, 7);
+
+  // Farm Plots
+  G.plots.forEach((p, i) => {
+    const [x, y] = pos(i);
+    dropShadow(x, y, 2.02, 2.02, isNight ? 0.35 : 0.2);
+    const topSoil = !p.own
+      ? (isNight ? '#4e5b43' : '#a8b88a')
+      : p.stage ? (isNight ? '#593a1f' : '#85562c') : (isNight ? '#6e4e2e' : '#b98b54');
+    box(x, y, 2, 2, 8, topSoil, '#6b4220', '#543318', 0);
+
+    if (!p.own) {
+      const [ax, ay] = P(x + 1, y + 1, 9);
+      cx.fillStyle = isNight ? '#e9e1cf' : '#2f2413';
+      cx.font = 'bold 14px system-ui';
+      cx.textAlign = 'center';
+      cx.fillText(`For sale · ${HA[i]} ha`, ax, ay);
+      return;
+    }
+
+    drawCropVisual(p, x, y, ms);
+
+    // Moving machine + particles
+    const a = active[i];
+    if (G.on && a) {
+      const u = (ms / 3000 + i * 0.3) % 1;
+      const bounce = Math.sin(ms / 90 + i) * 0.8;
+      const mx = x + 0.1 + u * 1.25;
+      const my = y + 0.78;
+      const col = BR[a[1] % 7][1];
+      const big = a[0] === 6;
+
+      // Headlights at night
+      if (isNight) {
+        const [hx, hy] = P(mx + (big ? 0.85 : 0.55), my + 0.2, 16);
+        const hGrad = cx.createRadialGradient(hx, hy, 2, hx + 28, hy + 8, 44);
+        hGrad.addColorStop(0, 'rgba(255, 244, 179, 0.55)');
+        hGrad.addColorStop(1, 'rgba(255, 244, 179, 0)');
+        cx.fillStyle = hGrad;
+        cx.beginPath(); cx.arc(hx + 18, hy + 6, 44, 0, Math.PI * 2); cx.fill();
+      }
+
+      dropShadow(mx, my, big ? 0.82 : 0.52, big ? 0.56 : 0.36, 0.28);
+      box(mx, my, big ? 0.8 : 0.5, big ? 0.55 : 0.35, big ? 20 : 12, col, col, '#333', 16 + bounce);
+      box(mx + 0.1, my + 0.05, 0.25, 0.25, 14, '#dff3ff', '#9fd0ee', '#6fa9cc', (big ? 36 : 28) + bounce);
+      for (const dx of [0, big ? 0.6 : 0.35]) {
+        box(mx + dx, my + (big ? 0.55 : 0.35), 0.18, 0.08, 12, '#222', '#111', '#000', 10);
+      }
+      if (!big) box(mx - 0.35, my, 0.2, 0.4, 7, '#777', '#555', '#444', 12 + bounce);
+      else box(mx + 0.85, my - 0.1, 0.15, 0.75, 9, '#ffc23d', '#d99a1f', '#b88016', 14 + bounce);
+
+      // Spawn dust / chaff / spray mist particles
+      if (Math.random() < 0.35) {
+        const [px, py] = P(mx, my + 0.25, 14);
+        particles.push({
+          x: px, y: py,
+          vx: -0.4 - Math.random() * 0.6,
+          vy: -0.4 - Math.random() * 0.6,
+          r: 2.5 + Math.random() * 2.5,
+          life: 1,
+          c: a[0] === 5 ? 'rgba(155,230,255,0.7)' : a[0] === 6 ? 'rgba(248,214,92,0.85)' : 'rgba(210,180,140,0.65)'
+        });
+      }
+    }
+
+    // Floating compact progress bar over active plot
+    if (p.stage === 2 || p.work > 0) {
+      const pct = p.stage === 2 ? p.grow / CR[p.now][0] : Math.min(1, p.work / (CAT[job(p) || 1][4] * HA[i]));
+      const [bx, by] = P(x + 1, y + 0.1, 30);
+      cx.fillStyle = 'rgba(20, 20, 20, 0.55)';
+      cx.fillRect(bx - 22, by, 44, 5);
+      cx.fillStyle = p.stage === 3 ? '#ffd43b' : '#4cd16d';
+      cx.fillRect(bx - 22, by, 44 * pct, 5);
+    }
+  });
+
+  // Drifting soft cloud shadows
+  cx.fillStyle = isNight ? 'rgba(8, 12, 24, 0.16)' : 'rgba(255, 255, 255, 0.14)';
+  clouds.forEach(cl => {
+    cl.x += cl.s * dt;
+    if (cl.x > W + 160) cl.x = -cl.w;
+    cx.beginPath();
+    cx.ellipse(cl.x, cl.y, cl.w / 2, cl.h / 2, -0.1, 0, Math.PI * 2);
+    cx.fill();
+  });
+
+  // Machine particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= 0.03 * dt;
+    if (pt.life <= 0) { particles.splice(i, 1); continue; }
+    cx.globalAlpha = pt.life;
+    cx.fillStyle = pt.c;
+    cx.beginPath(); cx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); cx.fill();
+  }
+  cx.globalAlpha = 1;
+
+  // Ambient dust motes / Night fireflies
+  motes.forEach(m => {
+    m.x += m.vx * dt;
+    m.y += (m.vy + Math.sin(ms / 1000 + m.p) * 0.15) * dt;
+    if (m.x > W) m.x = 0;
+    if (m.y < 0) m.y = H;
+    if (m.y > H) m.y = 0;
+    if (isNight) {
+      const glow = 0.35 + 0.55 * Math.abs(Math.sin(ms / 600 + m.p));
+      cx.fillStyle = `rgba(255, 240, 130, ${glow})`;
+    } else {
+      cx.fillStyle = 'rgba(255, 250, 220, 0.28)';
+    }
+    cx.beginPath(); cx.arc(m.x, m.y, m.r, 0, Math.PI * 2); cx.fill();
+  });
+
+  // Celebratory gentle rain when 100-question daily goal is hit
+  if ((G.qlog[day()] || 0) >= 100) {
+    cx.strokeStyle = isNight ? 'rgba(170, 215, 255, 0.38)' : 'rgba(255, 255, 255, 0.45)';
+    cx.lineWidth = 1.4;
+    rainDrops.forEach(d => {
+      d.y += d.s * dt;
+      d.x -= d.s * 0.25 * dt;
+      if (d.y > H) { d.y = -12; d.x = Math.random() * W; }
+      cx.beginPath();
+      cx.moveTo(d.x, d.y);
+      cx.lineTo(d.x - 3, d.y + d.l);
+      cx.stroke();
+    });
+  }
+
+  // Subtle lighting tint overlay
+  if (isSunset) {
+    cx.fillStyle = 'rgba(255, 130, 65, 0.14)';
+    cx.fillRect(0, 0, W, H);
+  } else if (isMorning) {
+    cx.fillStyle = 'rgba(255, 210, 145, 0.08)';
+    cx.fillRect(0, 0, W, H);
+  }
+
+  // Floating popups
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const pp = popups[i];
+    pp.y -= pp.vy * dt;
+    pp.life -= 0.014 * dt;
+    if (pp.life <= 0) { popups.splice(i, 1); continue; }
+    cx.globalAlpha = Math.min(1, pp.life * 1.4);
+    cx.font = 'bold 15px system-ui';
+    cx.textAlign = 'center';
+    cx.fillStyle = 'rgba(0,0,0,0.55)';
+    cx.fillText(pp.text, pp.x + 1, pp.y + 1);
+    cx.fillStyle = pp.color;
+    cx.fillText(pp.text, pp.x, pp.y);
+  }
+  cx.globalAlpha = 1;
+}
+
+// Clickable isometric plot detection
+canvas.onclick = e => {
+  const r = canvas.getBoundingClientRect();
+  const sx = (e.clientX - r.left) * W / r.width;
+  const sy = (e.clientY - r.top) * H / r.height;
+  const X = (sx - 470) / 39;
+  const Y = (sy - 90) / 21.5;
+  const x = (X + Y) / 2;
+  const y = (Y - X) / 2;
+  G.plots.forEach((p, i) => {
+    const [a, b] = pos(i);
+    if (x >= a && x <= a + 2 && y >= b && y <= b + 2) {
+      $('p' + i)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+};
+
+function pay(c, fn) {
+  if (G.coins < c) return;
+  G.coins -= c;
+  fn();
+  save();
+  draw();
+}
+
+document.onclick = e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const d = btn.dataset;
+  if (d.go) {
+    document.querySelectorAll('[data-tab]').forEach(s => s.classList.toggle('on', s.dataset.tab === d.go));
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active-nav', b.dataset.go === d.go));
+    scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  if (d.cat !== undefined) { cat = +d.cat; draw(); }
+  if (d.buy !== undefined) pay(price(cat, +d.buy), () => G.own[cat].push(+d.buy));
+  if (d.land !== undefined) pay(land(+d.land), () => G.plots[+d.land].own = true);
+  if (d.rent !== undefined) pay(rentCost(+d.rent), () => {
+    G.plots[+d.rent].rentH = true;
+    spawnPopup(+d.rent, 'Harvester Rented!', '#ffe066');
+  });
+};
+
+$('skyMode').onchange = e => { skyMode = e.target.value; applySkyBody(); };
+$('plots').onchange = e => {
+  const i = e.target.dataset.crop;
+  if (i === undefined) return;
+  const p = G.plots[i];
+  p.crop = e.target.value;
+  if (!p.stage) p.work = 0;
+  save();
+  draw();
+};
+$('timer').onclick = () => {
+  if (G.on) {
+    tick();
+    G.on = 0;
+  } else {
+    G.on = 1; G.used = 0; G.last = Date.now();
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  }
+  save();
+  draw();
+};
+$('len').onchange = e => { G.len = +e.target.value; save(); draw(); };
+
+$('addq').onclick = () => {
+  const v = Math.floor(+$('qn').value);
+  const done = G.qlog[day()] || 0;
+  if (!(v > 0)) return $('qmsg').textContent = 'Enter how many questions you solved.';
+  if (done + v > 500) return $('qmsg').textContent = 'The limit is 500 questions a day.';
+  G.qlog[day()] = done + v;
+  G.qr += v;
+  const got = Math.floor(G.qr / 30);
+  G.qr %= 30;
+  G.fp += got;
+  $('qn').value = '';
+  let extra = 0;
+  if (done + v >= 100 && G.goal !== day()) { G.goal = day(); G.fp += 1; extra = 1; }
+  $('qmsg').textContent = `${extra ? 'Daily goal hit, +1 bonus! ' : ''}+${got} points. ${30 - G.qr} more questions for the next one.`;
+  save();
+  draw();
+};
+
+$('addm').onclick = () => {
+  const v = Math.floor(+$('mm').value);
+  const k = day();
+  const done = G.mlog[k] || 0;
+  const say = t => $('mmsg').textContent = t;
+  if (G.on) return say('Stop the timer first.');
+  if (!(v > 0)) return say('Enter the minutes you studied.');
+  G.mlog[k] = done + v;
+  for (let i = 0; i < v; i++) minute(3);
+  $('mm').value = '';
+  say(`Added ${v} minutes (+${v * 3} coins).`);
+  save();
+  draw();
+};
+
+$('addgt').onclick = () => {
+  if (G.gtDay === day()) return;
+  G.gtDay = day();
+  G.gt = (G.gt || 0) + 1;
+  G.coins += 1500;
+  G.fp += 2;
+  G.plots.forEach((p, i) => {
+    if (p.own && p.stage === 2 && CR[p.now]) {
+      p.grow += 60;
+      if (p.grow >= CR[p.now][0]) {
+        p.stage = 3;
+        p.work = 0;
+        spawnPopup(i, `${p.now} ripe!`, '#ffe375');
+      } else {
+        spawnPopup(i, 'Monsoon +60m!', '#9ee6ff');
+      }
+    }
+  });
+  $('gtmsg').textContent = 'Grand Test logged! Monsoon Boost applied: +1,500 🪙, +2 🧪, +60m crop growth.';
+  chime();
+  save();
+  draw();
+};
+
+$('exp').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(G)], { type: 'application/json' }));
+  a.download = `harvest-backup-${day()}.json`;
+  a.click();
+  $('msg').textContent = `Downloaded harvest-backup-${day()}.json`;
+};
+$('imp').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  try {
+    G = clean(JSON.parse(await e.target.files[0].text()));
+    if (!G.own[4].length) G.own[4] = [0];
+    save();
+    draw();
+    $('msg').textContent = 'Farm restored successfully.';
+  } catch (x) {
+    $('msg').textContent = 'That file is not a valid farm backup.';
+  }
+  e.target.value = '';
+};
+
+$('ghSave').onclick = async () => {
+  ghCfg.token = $('ghToken').value.trim();
+  ghCfg.gistId = $('ghGistId').value.trim();
+  if (!ghCfg.token) { $('ghMsg').textContent = 'Paste a GitHub Personal Access Token first.'; return; }
+  localStorage.setItem(GH_KEY, JSON.stringify(ghCfg));
+  $('ghMsg').textContent = 'Syncing with GitHub…';
+  await pushGist(true);
+};
+$('ghPull').onclick = () => pullGist(false);
+$('ghClear').onclick = () => {
+  ghCfg = { token: '', gistId: '' };
+  localStorage.removeItem(GH_KEY);
+  $('ghToken').value = '';
+  $('ghGistId').value = '';
+  $('sync').textContent = 'Saved locally';
+  $('ghMsg').textContent = 'Disconnected from GitHub.';
+};
+
+window.addEventListener('beforeunload', () => keep());
+
+setInterval(() => {
+  tick();
+  const sec = G.on ? G.used * 60 + Math.floor((Date.now() - G.last) / 1000) : 0;
+  const show = G.len ? Math.max(0, G.len * 60 - sec) : sec;
+  $('big').textContent = `${String(Math.floor(show / 60)).padStart(2, '0')}:${String(show % 60).padStart(2, '0')}`;
+  $('clock').textContent = G.on ? 'Focusing · Your farm crew is working.' : 'Pick crops, start the timer, then study.';
+}, 1000);
+
+applySkyBody();
+setInterval(applySkyBody, 60000);
+if (!canSave) $('clock').textContent = 'Saving is off in this browser context.';
+tick();
+draw();
+requestAnimationFrame(scene);
+connect();
+</script>
+</body>
+</html>
