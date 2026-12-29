@@ -320,7 +320,7 @@
         <div style="width:100%"><b>⏱ Manual Study Log</b></div>
         <input id="mm" type="number" min="1" inputmode="numeric" placeholder="Minutes studied" aria-label="Minutes studied">
         <button id="addm">Add time</button>
-        <span class="muted" id="mmsg" style="width:100%">Manual time pays 3 coins a minute (no daily cap).</span>
+        <span class="muted" id="mmsg" style="width:100%">Manual time pays 6 coins a minute (same as timer, no daily cap).</span>
       </div>
       <div class="bar" style="margin:0 0 12px">
         <div style="width:100%;display:flex;justify-content:space-between;align-items:center">
@@ -1300,9 +1300,9 @@ $('addm').onclick = () => {
   if (G.on) return say('Stop the timer first.');
   if (!(v > 0)) return say('Enter the minutes you studied.');
   G.mlog[k] = done + v;
-  for (let i = 0; i < v; i++) minute(3);
+  for (let i = 0; i < v; i++) minute(6);
   $('mm').value = '';
-  say(`Added ${v} minutes (+${v * 3} coins).`);
+  say(`Added ${v} minutes (+${v * 6} coins).`);
   save();
   draw();
 };
